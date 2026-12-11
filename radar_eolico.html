@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#102b25">
+<title>Radar Eólico — Avaliação de Campo</title>
+<style>
+:root{--bg:#f3f6f3;--card:#fff;--ink:#17251f;--muted:#64736b;--line:#dce5de;--green:#176b4b;--dark:#102b25;--amber:#a96710;--red:#b43e36}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+header{background:linear-gradient(135deg,#102b25,#1d6047);color:#fff;padding:25px 18px 28px}
+.wrap{max-width:920px;margin:auto;padding:0 16px}
+.kicker{font-size:12px;letter-spacing:.13em;text-transform:uppercase;opacity:.8;font-weight:700}
+h1{font-size:clamp(27px,5vw,38px);line-height:1.1;margin:8px 0}
+header p{margin:8px 0 0;color:#d9e8df;max-width:650px}
+main{padding:18px 0 40px}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:17px;padding:16px;box-shadow:0 3px 12px #102b2508}
+.wide{grid-column:1/-1}.label{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:700}
+.value{font-size:25px;font-weight:750;margin-top:5px;overflow-wrap:anywhere}.sub{font-size:13px;color:var(--muted);margin-top:3px}
+button{border:0;border-radius:12px;background:var(--green);color:#fff;font-size:15px;font-weight:700;padding:13px 16px;cursor:pointer}
+button.secondary{background:#e7efe9;color:var(--dark)}button:disabled{opacity:.55;cursor:wait}
+.actions{display:flex;flex-wrap:wrap;gap:9px;margin-top:13px}
+.status{padding:12px 14px;border-radius:12px;background:#edf3ef;color:#284a39;font-size:14px;margin-top:12px}
+.compassbox{display:flex;align-items:center;gap:18px;margin-top:10px}
+.compass{width:118px;height:118px;border:2px solid #cbd8cf;border-radius:50%;position:relative;display:grid;place-items:center;background:radial-gradient(circle,#fff 55%,#edf4ef 56%)}
+.compass:before{content:"N";position:absolute;top:4px;font-size:12px;font-weight:800;color:var(--green)}
+.needle{width:4px;height:82px;position:absolute;transform-origin:50% 50%;transform:rotate(0deg)}
+.needle:before{content:"";position:absolute;top:0;left:-5px;border-left:7px solid transparent;border-right:7px solid transparent;border-bottom:39px solid #c94c42}
+.needle:after{content:"";position:absolute;bottom:0;left:-5px;border-left:7px solid transparent;border-right:7px solid transparent;border-top:39px solid #6b7b72}
+.center{width:10px;height:10px;border-radius:50%;background:var(--dark);z-index:2}
+.grade{font-size:25px;font-weight:850;margin-top:4px}.grade.good{color:#176b4b}.grade.mid{color:#a96710}.grade.bad{color:#b43e36}
+.scale{height:9px;border-radius:20px;background:linear-gradient(90deg,#b43e36 0 25%,#d28b2c 25% 50%,#d7b84b 50% 70%,#65a66e 70% 85%,#176b4b 85%);margin:12px 0 5px}
+.note{font-size:13px;color:var(--muted)}.warn{border-left:4px solid #d39a36;background:#fff7e8;padding:12px 14px;border-radius:9px;font-size:13px;margin-top:14px}
+footer{font-size:12px;color:var(--muted);padding:0 0 25px}
+@media(max-width:560px){.grid{grid-template-columns:1fr}.wide{grid-column:auto}.value{font-size:23px}.compassbox{gap:14px}}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+<div class="kicker">Aula prática • Energias Renováveis</div>
+<h1>Radar Eólico</h1>
+<p>Explore pontos da cidade, registre a localização e consulte vento estimado, altitude e orientação do celular.</p>
+</div></header>
+<main class="wrap">
+<div class="card wide">
+<div class="label">Comece a avaliação</div>
+<div class="sub">Fique em local aberto e permita o acesso à localização do aparelho.</div>
+<div class="actions">
+<button id="locBtn">📍 Usar minha localização</button>
+<button class="secondary" id="compassBtn">Ativar bússola</button>
+</div>
+<div class="status" id="status" role="status">Aguardando autorização do GPS. A bússola pode exigir uma permissão adicional.</div>
+</div>
+<div class="grid" style="margin-top:12px">
+<div class="card"><div class="label">Localização</div><div class="value" id="coords">—</div><div class="sub" id="accuracy">Latitude e longitude</div></div>
+<div class="card"><div class="label">Altitude do terreno</div><div class="value" id="elevation">—</div><div class="sub">Estimativa cartográfica em relação ao nível do mar</div></div>
+<div class="card"><div class="label">Vento estimado a 100 m</div><div class="value" id="wind100">—</div><div class="sub" id="dir100">Velocidade e direção</div></div>
+<div class="card"><div class="label">Vento estimado a 10 m</div><div class="value" id="wind10">—</div><div class="sub" id="dir10">Referência próxima à superfície</div></div>
+<div class="card">
+<div class="label">Orientação do celular</div>
+<div class="compassbox"><div class="compass"><div class="needle" id="needle"></div><div class="center"></div></div>
+<div><div class="value" id="heading">—</div><div class="sub" id="headingText">Ative a bússola</div><div class="note">Gire o aparelho lentamente.</div></div></div>
+</div>
+<div class="card">
+<div class="label">Avaliação didática do vento</div>
+<div class="grade" id="grade">Aguardando dados</div>
+<div class="sub" id="gradeDesc">A classificação aparecerá após consultar o vento.</div>
+<div class="scale"></div>
+<div class="note">Faixas didáticas aplicadas à velocidade estimada a 100 m.</div>
+</div>
+<div class="card wide">
+<div class="label">Registro do ponto</div>
+<div class="sub" id="timestamp">Nenhuma avaliação realizada.</div>
+<div class="actions"><button class="secondary" id="copyBtn" disabled>Copiar resultado</button></div>
+</div>
+</div>
+<div class="warn"><strong>Importante para a aula:</strong> a velocidade e a direção do vento são estimativas de um modelo meteorológico para o momento, não medições feitas pelo celular. A altitude é estimada por dados cartográficos. A classificação é apenas didática e não comprova que o local seja adequado para construir um parque eólico. Para isso, são necessários dados de vento de longo prazo, medições em torre/anemômetro, análise de obstáculos, acesso, rede elétrica, meio ambiente e licenciamento.</div>
+</main>
+<footer class="wrap">Dados meteorológicos: Open-Meteo. A localização e a bússola são processadas no navegador do aparelho. A precisão depende do celular, das permissões e da conexão.</footer>
+<script>
+const $=id=>document.getElementById(id);
+let lastReport="";
+let currentPosition=null;
+let headingValue=null;
+function direction(deg){
+ const dirs=["N","NNE","NE","ENE","E","ESE","SE","SSE","S","SSO","SO","OSO","O","ONO","NO","NNO"];
+ return dirs[Math.round((((deg%360)+360)%360)/22.5)%16];
+}
+function classify(v){
+ if(v<4) return ["MUITO RUIM","Velocidade abaixo de 4 m/s: baixo potencial neste instante.","bad"];
+ if(v<5) return ["RUIM","Entre 4 e 5 m/s: condição fraca neste instante.","bad"];
+ if(v<6) return ["MÉDIO","Entre 5 e 6 m/s: vale investigar, mas não é conclusão.","mid"];
+ if(v<7) return ["BOM","Entre 6 e 7 m/s: condição interessante para estudo.","good"];
+ return ["EXCELENTE","7 m/s ou mais: sinal promissor para investigação, não aprovação do terreno.","good"];
+}
+async function fetchData(lat,lon){
+ $("status").textContent="Consultando altitude e dados meteorológicos…";
+ const weatherURL=`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=wind_speed_10m,wind_direction_10m,wind_speed_100m,wind_direction_100m&wind_speed_unit=ms&timezone=auto`;
+ const elevURL=`https://api.open-meteo.com/v1/elevation?latitude=${lat}&longitude=${lon}`;
+ const [wr,er]=await Promise.all([fetch(weatherURL),fetch(elevURL)]);
+ if(!wr.ok) throw new Error("Não foi possível consultar os dados do vento.");
+ const w=await wr.json(); const e=er.ok?await er.json():{};
+ const c=w.current||{};
+ if(c.wind_speed_100m==null) throw new Error("O serviço não retornou vento estimado a 100 m para este ponto.");
+ $("wind100").textContent=Number(c.wind_speed_100m).toFixed(1)+" m/s";
+ $("dir100").textContent=`Direção: ${direction(c.wind_direction_100m)} (${Math.round(c.wind_direction_100m)}°)`;
+ $("wind10").textContent=c.wind_speed_10m==null?"—":Number(c.wind_speed_10m).toFixed(1)+" m/s";
+ $("dir10").textContent=c.wind_direction_10m==null?"Sem dado":`Direção: ${direction(c.wind_direction_10m)} (${Math.round(c.wind_direction_10m)}°)`;
+ if(e.elevation && e.elevation[0]!=null) $("elevation").textContent=Math.round(e.elevation[0])+" m";
+ else $("elevation").textContent="Indisponível";
+ const [g,d,cl]=classify(Number(c.wind_speed_100m));
+ $("grade").textContent=g; $("grade").className="grade "+cl; $("gradeDesc").textContent=d;
+ const time=c.time||new Date().toLocaleString("pt-BR");
+ $("timestamp").textContent="Consulta: "+time+" • Modelo meteorológico, não medição local.";
+ lastReport=`RADAR EÓLICO — AVALIAÇÃO DIDÁTICA\nCoordenadas: ${lat.toFixed(5)}, ${lon.toFixed(5)}\nAltitude estimada: ${$("elevation").textContent}\nVento a 100 m: ${$("wind100").textContent} — ${$("dir100").textContent}\nVento a 10 m: ${$("wind10").textContent} — ${$("dir10").textContent}\nClassificação didática: ${g}\nConsulta: ${time}\nOrientação do celular: ${headingValue===null?"indisponível":Math.round(headingValue)+"° "+direction(headingValue)}\nATENÇÃO: estimativa meteorológica instantânea; não é estudo de viabilidade eólica.`;
+ $("copyBtn").disabled=false;
+ $("status").textContent="Ponto avaliado! Você pode registrar outro local caminhando até um novo ponto.";
+}
+$("locBtn").addEventListener("click",()=>{
+ if(!navigator.geolocation){$("status").textContent="Este navegador não oferece geolocalização.";return;}
+ $("locBtn").disabled=true;
+ $("status").textContent="Obtendo localização GPS…";
+ navigator.geolocation.getCurrentPosition(async pos=>{
+  const {latitude,longitude,accuracy}=pos.coords; currentPosition={latitude,longitude};
+  $("coords").textContent=`${latitude.toFixed(5)}, ${longitude.toFixed(5)}`;
+  $("accuracy").textContent=`Precisão informada pelo GPS: ±${Math.round(accuracy)} m`;
+  try{await fetchData(latitude,longitude);}catch(err){$("status").textContent=err.message+" Verifique a conexão e tente novamente.";}
+  $("locBtn").disabled=false;
+ },err=>{
+  const msgs={1:"Permissão de localização negada. Autorize o acesso nas configurações do navegador.",2:"Localização indisponível. Tente em área aberta.",3:"Tempo esgotado ao buscar GPS. Tente novamente."};
+  $("status").textContent=msgs[err.code]||"Não foi possível obter a localização.";
+  $("locBtn").disabled=false;
+ },{enableHighAccuracy:true,timeout:20000,maximumAge:0});
+});
+function handleOrientation(e){
+ let h=null;
+ if(typeof e.webkitCompassHeading==="number") h=e.webkitCompassHeading;
+ else if(e.absolute===true && typeof e.alpha==="number") h=(360-e.alpha)%360;
+ if(h!==null){headingValue=h;$("heading").textContent=Math.round(h)+"°";$("headingText").textContent=direction(h);$("needle").style.transform=`rotate(${h}deg)`;}
+}
+$("compassBtn").addEventListener("click",async()=>{
+ try{
+  if(typeof DeviceOrientationEvent!=="undefined" && typeof DeviceOrientationEvent.requestPermission==="function"){
+   const permission=await DeviceOrientationEvent.requestPermission();
+   if(permission!=="granted") throw new Error("Permissão da bússola não concedida.");
+  }
+  window.addEventListener("deviceorientationabsolute",handleOrientation,true);
+  window.addEventListener("deviceorientation",handleOrientation,true);
+  $("headingText").textContent="Movimente o celular para calibrar";
+  $("status").textContent="Bússola ativada. Afaste o celular de estruturas metálicas e equipamentos elétricos.";
+ }catch(e){$("status").textContent=e.message||"Não foi possível ativar a bússola neste aparelho/navegador.";}
+});
+$("copyBtn").addEventListener("click",async()=>{
+ if(!lastReport)return;
+ try{await navigator.clipboard.writeText(lastReport);$("status").textContent="Resultado copiado. Cole no WhatsApp ou no relatório da turma.";}
+ catch(e){$("status").textContent="Não foi possível copiar automaticamente neste navegador.";}
+});
+</script>
+</body>
+</html>
