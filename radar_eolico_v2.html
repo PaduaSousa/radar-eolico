@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#102b25">
+<title>Radar Eólico 2.0 — Avaliação de Campo</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+:root{--bg:#f3f6f3;--card:#fff;--ink:#17251f;--muted:#64736b;--line:#dce5de;--green:#176b4b;--dark:#102b25;--amber:#a96710;--red:#b43e36}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+header{background:linear-gradient(135deg,#102b25,#1d6047);color:#fff;padding:25px 18px 28px}
+.wrap{max-width:1000px;margin:auto;padding:0 16px}.kicker{font-size:12px;letter-spacing:.13em;text-transform:uppercase;opacity:.8;font-weight:700}
+h1{font-size:clamp(27px,5vw,38px);line-height:1.1;margin:8px 0}header p{margin:8px 0 0;color:#d9e8df;max-width:720px}
+main{padding:18px 0 40px}.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:17px;padding:16px;box-shadow:0 3px 12px #102b2508}
+.wide{grid-column:1/-1}.label{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:700}
+.value{font-size:25px;font-weight:750;margin-top:5px;overflow-wrap:anywhere}.sub{font-size:13px;color:var(--muted);margin-top:3px}
+button{border:0;border-radius:12px;background:var(--green);color:#fff;font-size:15px;font-weight:700;padding:12px 15px;cursor:pointer}
+button.secondary{background:#e7efe9;color:var(--dark)}button.active{background:var(--dark);color:#fff}button:disabled{opacity:.55;cursor:wait}
+.actions{display:flex;flex-wrap:wrap;gap:9px;margin-top:13px}.status{padding:12px 14px;border-radius:12px;background:#edf3ef;color:#284a39;font-size:14px;margin-top:12px}
+.grade{font-size:25px;font-weight:850;margin-top:4px}.grade.good{color:#176b4b}.grade.mid{color:#a96710}.grade.bad{color:#b43e36}
+.note{font-size:13px;color:var(--muted)}.warn{border-left:4px solid #d39a36;background:#fff7e8;padding:12px 14px;border-radius:9px;font-size:13px;margin-top:14px}
+#map{height:390px;border-radius:13px;border:1px solid var(--line);margin-top:12px;z-index:1}
+.mapbar{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.mapinfo{background:#edf3ef;padding:10px 12px;border-radius:10px;margin-top:10px;font-size:13px}
+.checks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}
+.check{display:flex;align-items:flex-start;gap:9px;background:#f6f8f6;border:1px solid var(--line);border-radius:10px;padding:10px;font-size:14px}
+.check input{width:18px;height:18px;accent-color:var(--green);flex:0 0 auto;margin-top:1px}
+table{width:100%;border-collapse:collapse;font-size:14px;margin-top:10px}th,td{text-align:left;padding:9px 7px;border-bottom:1px solid var(--line)}th{color:var(--muted);font-size:12px;text-transform:uppercase}
+.compassbox{display:flex;align-items:center;gap:18px;margin-top:10px}.compass{width:110px;height:110px;border:2px solid #cbd8cf;border-radius:50%;position:relative;display:grid;place-items:center;background:radial-gradient(circle,#fff 55%,#edf4ef 56%)}
+.compass:before{content:"N";position:absolute;top:4px;font-size:12px;font-weight:800;color:var(--green)}
+.needle{width:4px;height:78px;position:absolute;transform-origin:50% 50%;transform:rotate(0deg)}
+.needle:before{content:"";position:absolute;top:0;left:-5px;border-left:7px solid transparent;border-right:7px solid transparent;border-bottom:37px solid #c94c42}
+.needle:after{content:"";position:absolute;bottom:0;left:-5px;border-left:7px solid transparent;border-right:7px solid transparent;border-top:37px solid #6b7b72}
+.center{width:10px;height:10px;border-radius:50%;background:var(--dark);z-index:2}
+footer{font-size:12px;color:var(--muted);padding:0 0 25px}
+@media(max-width:600px){.grid{grid-template-columns:1fr}.wide{grid-column:auto}.value{font-size:23px}#map{height:340px}.checks{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+<div class="kicker">Aula prática • Energias Renováveis</div>
+<h1>Radar Eólico 2.0</h1>
+<p>Explore locais, compare relevo e imagens de satélite e consulte estimativas de vento para apoiar uma avaliação preliminar de campo.</p>
+</div></header>
+<main class="wrap">
+<section class="card wide">
+<div class="label">Comece a avaliação</div><div class="sub">Permita o GPS do aparelho. Para comparar locais, toque diretamente no mapa.</div>
+<div class="actions"><button id="locBtn">📍 Usar minha localização</button><button class="secondary" id="compassBtn">Ativar bússola</button></div>
+<div class="status" id="status" role="status">Aguardando localização GPS.</div>
+</section>
+
+<div class="grid" style="margin-top:12px">
+<section class="card"><div class="label">Localização</div><div class="value" id="place">—</div><div class="sub" id="coords">Latitude e longitude</div><div class="sub" id="accuracy"></div></section>
+<section class="card"><div class="label">Altitude do terreno</div><div class="value" id="elevation">—</div><div class="sub">Elevação cartográfica estimada</div></section>
+<section class="card"><div class="label">Vento estimado a 100 m</div><div class="value" id="wind100">—</div><div class="sub" id="dir100">Velocidade e direção atuais</div></section>
+<section class="card"><div class="label">Vento estimado a 10 m</div><div class="value" id="wind10">—</div><div class="sub" id="dir10">Referência próxima à superfície</div></section>
+<section class="card"><div class="label">Orientação do celular</div><div class="compassbox"><div class="compass"><div class="needle" id="needle"></div><div class="center"></div></div><div><div class="value" id="heading">—</div><div class="sub" id="headingText">Ative a bússola</div><div class="note">A bússola não mede o vento.</div></div></div></section>
+<section class="card"><div class="label">Avaliação preliminar</div><div class="grade" id="grade">Aguardando histórico</div><div class="sub" id="gradeDesc">A classificação será baseada na média histórica estimada.</div><div class="note" id="gradeBasis"></div></section>
+
+<section class="card wide">
+<div class="label">Mapa de relevo e satélite</div><div class="sub">Alterne as camadas. Toque em qualquer ponto do mapa para consultar a altitude e comparar com o ponto principal.</div>
+<div class="mapbar"><button id="topoBtn" class="active">Mapa topográfico</button><button id="satBtn" class="secondary">Satélite</button></div>
+<div id="map" aria-label="Mapa interativo de elevação"></div>
+<div class="mapinfo" id="mapInfo">Aguardando coordenadas. Ative o GPS para centralizar o mapa.</div>
+</section>
+
+<section class="card wide">
+<div class="label">Histórico do vento — cinco anos completos</div><div class="sub" id="historyStatus">Será consultada a série histórica de vento a 100 m para os cinco anos-calendário completos mais recentes disponíveis.</div>
+<table><thead><tr><th>Ano</th><th>Média a 100 m</th><th>Direção predominante</th></tr></thead><tbody id="historyRows"><tr><td colspan="3">Aguardando localização.</td></tr></tbody></table>
+<div class="sub" id="historyAverage"></div>
+</section>
+
+<section class="card wide">
+<div class="label">Verificação visual do local</div><div class="sub">Marque o que foi observado presencialmente. Estes itens não são detectados automaticamente pelo GPS.</div>
+<div class="checks">
+<label class="check"><input type="checkbox" class="obstacle" value="Vegetação alta próxima">Vegetação alta próxima</label>
+<label class="check"><input type="checkbox" class="obstacle" value="Prédios ou construções próximas">Prédios ou construções próximas</label>
+<label class="check"><input type="checkbox" class="obstacle" value="Árvores ou obstáculos na direção do vento">Árvores ou obstáculos na direção do vento</label>
+<label class="check"><input type="checkbox" class="obstacle" value="Relevo acidentado ou encostas">Relevo acidentado ou encostas</label>
+<label class="check"><input type="checkbox" class="obstacle" value="Acesso difícil para transporte e manutenção">Acesso difícil para transporte e manutenção</label>
+<label class="check"><input type="checkbox" class="obstacle" value="Rede elétrica distante ou indisponível">Rede elétrica distante ou indisponível</label>
+<label class="check"><input type="checkbox" class="obstacle" value="Área ambientalmente sensível ou restrita">Área ambientalmente sensível ou restrita</label>
+<label class="check"><input type="checkbox" class="obstacle" value="Espaço livre e acesso aparentemente adequados">Espaço livre e acesso aparentemente adequados</label>
+</div>
+</section>
+<section class="card wide">
+<div class="label">Relatório do ponto</div><div class="sub" id="timestamp">Nenhuma avaliação realizada.</div>
+<div class="actions"><button class="secondary" id="copyBtn" disabled>Copiar relatório</button></div>
+</section>
+</div>
+<div class="warn"><strong>Limitação técnica importante:</strong> o histórico é uma estimativa de reanálise meteorológica em grade, não uma medição no terreno. A resolução espacial pode não representar morros, vales, obstáculos ou microclimas locais. As faixas de classificação são didáticas e não substituem campanha de medição com anemômetro, estudo de turbulência e cisalhamento, avaliação ambiental, fundiária, elétrica, logística, econômica e licenciamento. A bússola indica a orientação do aparelho, não a direção do vento. A altitude é cartográfica.</div>
+</main>
+<footer class="wrap">Meteorologia e elevação: Open-Meteo. Mapas: OpenStreetMap/OpenTopoMap e Esri. Geocodificação: OpenStreetMap Nominatim. Requer conexão com a internet e navegador com suporte a GPS.</footer>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+let lastReport="", currentPosition=null, headingValue=null, mainElevation=null, map=null, marker=null, selectedMarker=null, topoLayer=null, satelliteLayer=null, historySummary=null;
+const directionNames=["N","NNE","NE","ENE","E","ESE","SE","SSE","S","SSO","SO","OSO","O","ONO","NO","NNO"];
+function direction(deg){return directionNames[Math.round((((deg%360)+360)%360)/22.5)%16]}
+function classify(v){
+ if(!Number.isFinite(v))return ["SEM DADOS","Não foi possível obter a média histórica.","bad"];
+ if(v<5)return ["BAIXO","Média inferior a 5 m/s: potencial preliminar limitado.","bad"];
+ if(v<6)return ["LIMITADO","Entre 5 e 6 m/s: exige investigação cuidadosa.","bad"];
+ if(v<7)return ["MODERADO","Entre 6 e 7 m/s: pode justificar estudo mais detalhado.","mid"];
+ if(v<8)return ["FAVORÁVEL","Entre 7 e 8 m/s: resultado preliminar interessante.","good"];
+ return ["MUITO FAVORÁVEL","Média de 8 m/s ou mais: sinal promissor para investigação.","good"];
+}
+function initMap(lat= -5.19, lon= -39.29){
+ if(map)return;
+ map=L.map("map").setView([lat,lon],13);
+ topoLayer=L.tileLayer("https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png",{maxZoom:17,attribution:'© OpenStreetMap contributors, SRTM | © OpenTopoMap'}).addTo(map);
+ satelliteLayer=L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",{maxZoom:19,attribution:'Tiles © Esri'});
+ map.on("click",async e=>{
+  const {lat,lng}=e.latlng;
+  $("mapInfo").textContent=`Consultando altitude de ${lat.toFixed(5)}, ${lng.toFixed(5)}…`;
+  try{
+   const d=await getElevation(lat,lng);
+   if(selectedMarker)map.removeLayer(selectedMarker);
+   selectedMarker=L.marker([lat,lng]).addTo(map).bindPopup(`<b>Ponto selecionado</b><br>Altitude estimada: ${d===null?"indisponível":Math.round(d)+" m"}`).openPopup();
+   const diff=mainElevation===null||d===null?"":` • Diferença para o ponto principal: ${(d-mainElevation)>0?"+":""}${Math.round(d-mainElevation)} m`;
+   $("mapInfo").textContent=`Ponto selecionado: ${lat.toFixed(5)}, ${lng.toFixed(5)} • Altitude: ${d===null?"indisponível":Math.round(d)+" m"}${diff}`;
+  }catch(err){$("mapInfo").textContent="Não foi possível consultar a altitude deste ponto. Tente novamente."}
+ });
+ setTimeout(()=>map.invalidateSize(),250);
+}
+async function getElevation(lat,lon){
+ const r=await fetch(`https://api.open-meteo.com/v1/elevation?latitude=${lat}&longitude=${lon}`);
+ if(!r.ok)throw new Error("Falha na consulta de elevação");
+ const j=await r.json();return j.elevation&&j.elevation[0]!=null?Number(j.elevation[0]):null;
+}
+async function reverseGeocode(lat,lon){
+ try{
+  const r=await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lon}&zoom=10&addressdetails=1`,{headers:{"Accept-Language":"pt-BR"}});
+  if(!r.ok)throw new Error("geocodificação indisponível");
+  const j=await r.json(),a=j.address||{};
+  const city=a.city||a.town||a.village||a.municipality||a.county||a.state_district||"Localidade rural";
+  const state=a.state||a.region||"",country=a.country||"";
+  return [city,state,country].filter(Boolean).join(" • ");
+ }catch(e){return "Localidade não identificada automaticamente"}
+}
+async function fetchCurrent(lat,lon){
+ const u=`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=wind_speed_10m,wind_direction_10m,wind_speed_100m,wind_direction_100m&wind_speed_unit=ms&timezone=auto`;
+ const r=await fetch(u);if(!r.ok)throw new Error("Não foi possível consultar o vento atual.");
+ const j=await r.json(),c=j.current||{};
+ $("wind100").textContent=c.wind_speed_100m==null?"—":Number(c.wind_speed_100m).toFixed(1)+" m/s";
+ $("dir100").textContent=c.wind_direction_100m==null?"Direção indisponível":`Direção: ${direction(c.wind_direction_100m)} (${Math.round(c.wind_direction_100m)}°)`;
+ $("wind10").textContent=c.wind_speed_10m==null?"—":Number(c.wind_speed_10m).toFixed(1)+" m/s";
+ $("dir10").textContent=c.wind_direction_10m==null?"Direção indisponível":`Direção: ${direction(c.wind_direction_10m)} (${Math.round(c.wind_direction_10m)}°)`;
+ return c;
+}
+async function fetchHistory(lat,lon){
+ $("historyStatus").textContent="Consultando reanálise histórica (ERA5)…";
+ $("historyRows").innerHTML="<tr><td colspan='3'>Carregando série histórica…</td></tr>";
+ const now=new Date(), endYear=now.getFullYear()-1, startYear=endYear-4;
+ const start=`${startYear}-01-01`,end=`${endYear}-12-31`;
+ const url=`https://archive-api.open-meteo.com/v1/archive?latitude=${lat}&longitude=${lon}&start_date=${start}&end_date=${end}&hourly=wind_speed_100m,wind_direction_100m&wind_speed_unit=ms&timezone=UTC&models=era5`;
+ const r=await fetch(url);if(!r.ok)throw new Error("O serviço histórico não respondeu. Tente novamente mais tarde.");
+ const j=await r.json(),times=j.hourly?.time||[],speeds=j.hourly?.wind_speed_100m||[],dirs=j.hourly?.wind_direction_100m||[];
+ if(!times.length||!speeds.length)throw new Error("A série histórica não retornou dados para este ponto.");
+ const years={};
+ for(let i=0;i<times.length;i++){
+  const y=times[i].slice(0,4),v=Number(speeds[i]),d=Number(dirs[i]);
+  if(!Number.isFinite(v))continue;
+  if(!years[y])years[y]={sum:0,n:0,dirs:Array(16).fill(0)};
+  years[y].sum+=v;years[y].n++;
+  if(Number.isFinite(d))years[y].dirs[Math.round(d/22.5)%16]++;
+ }
+ const keys=Object.keys(years).sort(),rows=keys.map(y=>{
+  const a=years[y],idx=a.dirs.indexOf(Math.max(...a.dirs)),avg=a.sum/a.n;
+  return {year:y,avg,dir:direction(idx*22.5)};
+ });
+ const all=rows.reduce((s,x)=>s+x.avg,0)/rows.length;
+ $("historyRows").innerHTML=rows.map(x=>`<tr><td>${x.year}</td><td>${x.avg.toFixed(2)} m/s</td><td>${x.dir}</td></tr>`).join("");
+ $("historyStatus").textContent=`Período consultado: ${start} a ${end}. Média anual calculada com os registros horários retornados.`;
+ $("historyAverage").textContent=`Média simples das médias anuais: ${all.toFixed(2)} m/s a 100 m.`;
+ historySummary={start,end,rows,average:all};
+ const [g,d,cl]=classify(all);$("grade").textContent=g;$("grade").className="grade "+cl;$("gradeDesc").textContent=d;$("gradeBasis").textContent=`Base: média histórica estimada de ${all.toFixed(2)} m/s a 100 m. Faixas didáticas, não normativas.`;
+}
+async function evaluate(lat,lon,accuracy=null){
+ currentPosition={latitude:lat,longitude:lon};$("coords").textContent=`${lat.toFixed(5)}, ${lon.toFixed(5)}`;
+ $("accuracy").textContent=accuracy===null?"Ponto escolhido no mapa":`Precisão informada pelo GPS: ±${Math.round(accuracy)} m`;
+ $("status").textContent="Consultando localidade, altitude e vento…";
+ initMap(lat,lon);map.setView([lat,lon],13);
+ if(marker)map.removeLayer(marker);marker=L.marker([lat,lon]).addTo(map).bindPopup("Localização principal").openPopup();
+ $("place").textContent=await reverseGeocode(lat,lon);
+ try{
+  mainElevation=await getElevation(lat,lon);$("elevation").textContent=mainElevation===null?"Indisponível":Math.round(mainElevation)+" m";
+  const c=await fetchCurrent(lat,lon);
+  await fetchHistory(lat,lon);
+  const checked=[...document.querySelectorAll(".obstacle:checked")].map(x=>x.value);
+  const time=c.time||new Date().toLocaleString("pt-BR");
+  $("timestamp").textContent=`Consulta: ${time} • ${$("place").textContent}`;
+  lastReport=buildReport(lat,lon,checked);
+  $("copyBtn").disabled=false;
+  $("mapInfo").textContent=`Ponto principal: ${lat.toFixed(5)}, ${lon.toFixed(5)} • Altitude estimada: ${mainElevation===null?"indisponível":Math.round(mainElevation)+" m"}. Toque no mapa para comparar outros pontos.`;
+  $("status").textContent="Ponto avaliado. Você pode tocar em outro local no mapa para comparar a altitude.";
+ }catch(err){$("status").textContent=err.message||"Falha ao consultar dados.";throw err}
+}
+function buildReport(lat,lon,checked){
+ const grade=$("grade").textContent, hist=historySummary?`${historySummary.start} a ${historySummary.end}; média ${historySummary.average.toFixed(2)} m/s a 100 m\n`:"Histórico indisponível\n";
+ const annual=historySummary?historySummary.rows.map(x=>`${x.year}: ${x.avg.toFixed(2)} m/s; direção ${x.dir}`).join("\n"):"Sem dados";
+ return `RADAR EÓLICO 2.0 — RELATÓRIO DE CAMPO\nLocalidade: ${$("place").textContent}\nCoordenadas: ${lat.toFixed(5)}, ${lon.toFixed(5)}\nAltitude estimada: ${$("elevation").textContent}\nVento atual a 100 m: ${$("wind100").textContent} — ${$("dir100").textContent}\nVento atual a 10 m: ${$("wind10").textContent} — ${$("dir10").textContent}\nHistórico de cinco anos: ${hist}${annual}\nClassificação preliminar: ${grade} — ${$("gradeDesc").textContent}\nObstáculos/condições observados: ${checked.length?checked.join("; "):"Nenhum item marcado"}\nOrientação do celular: ${headingValue===null?"indisponível":Math.round(headingValue)+"° "+direction(headingValue)}\nATENÇÃO: estimativas de modelo/reanálise, não medição local nem estudo de viabilidade. A direção predominante anual é aproximada pela classe direcional mais frequente dos registros horários.`;
+}
+$("locBtn").addEventListener("click",()=>{
+ if(!navigator.geolocation){$("status").textContent="Este navegador não oferece geolocalização.";return}
+ $("locBtn").disabled=true;$("status").textContent="Obtendo localização GPS…";
+ navigator.geolocation.getCurrentPosition(async p=>{
+  try{await evaluate(p.coords.latitude,p.coords.longitude,p.coords.accuracy)}catch(e){}
+  $("locBtn").disabled=false;
+ },e=>{
+  const m={1:"Permissão de localização negada. Autorize o acesso nas configurações do navegador.",2:"Localização indisponível. Tente em área aberta.",3:"Tempo esgotado ao buscar GPS. Tente novamente."};
+  $("status").textContent=m[e.code]||"Não foi possível obter a localização.";$("locBtn").disabled=false;
+ },{enableHighAccuracy:true,timeout:20000,maximumAge:0});
+});
+$("topoBtn").addEventListener("click",()=>{if(!map)return;map.removeLayer(satelliteLayer);topoLayer.addTo(map);$("topoBtn").className="active";$("satBtn").className="secondary";setTimeout(()=>map.invalidateSize(),100)});
+$("satBtn").addEventListener("click",()=>{if(!map)return;map.removeLayer(topoLayer);satelliteLayer.addTo(map);$("satBtn").className="active";$("topoBtn").className="secondary";setTimeout(()=>map.invalidateSize(),100)});
+function handleOrientation(e){
+ let h=null;if(typeof e.webkitCompassHeading==="number")h=e.webkitCompassHeading;else if(e.absolute===true&&typeof e.alpha==="number")h=(360-e.alpha)%360;
+ if(h!==null){headingValue=h;$("heading").textContent=Math.round(h)+"°";$("headingText").textContent=direction(h);$("needle").style.transform=`rotate(${h}deg)`;}
+}
+$("compassBtn").addEventListener("click",async()=>{
+ try{if(typeof DeviceOrientationEvent!=="undefined"&&typeof DeviceOrientationEvent.requestPermission==="function"){const p=await DeviceOrientationEvent.requestPermission();if(p!=="granted")throw new Error("Permissão da bússola não concedida.");}
+ window.addEventListener("deviceorientationabsolute",handleOrientation,true);window.addEventListener("deviceorientation",handleOrientation,true);
+ $("headingText").textContent="Movimente o celular para calibrar";$("status").textContent="Bússola ativada. Afaste o celular de estruturas metálicas.";
+ }catch(e){$("status").textContent=e.message||"Não foi possível ativar a bússola neste aparelho."}
+});
+$("copyBtn").addEventListener("click",async()=>{
+ if(!currentPosition)return;lastReport=buildReport(currentPosition.latitude,currentPosition.longitude,[...document.querySelectorAll(".obstacle:checked")].map(x=>x.value));
+ try{await navigator.clipboard.writeText(lastReport);$("status").textContent="Relatório copiado. Cole no WhatsApp ou no documento da turma."}
+ catch(e){$("status").textContent="Não foi possível copiar automaticamente neste navegador."}
+});
+document.querySelectorAll(".obstacle").forEach(x=>x.addEventListener("change",()=>{if(currentPosition)lastReport=buildReport(currentPosition.latitude,currentPosition.longitude,[...document.querySelectorAll(".obstacle:checked")].map(y=>y.value))}));
+initMap();
+</script>
+</body>
+</html>
